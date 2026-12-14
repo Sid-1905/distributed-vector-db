@@ -1,0 +1,18 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "vectordb"
+version = "0.1.0"
+description = "Distributed Vector Database - MP3"
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[tool.scikit-build]
+wheel.packages = ["python/vectordb"]
+
+cmake.args = [
+"-DBUILD_PYTHON_BINDINGS=ON",
+"-DBUILD_CPP_TESTS=OFF",
+]
