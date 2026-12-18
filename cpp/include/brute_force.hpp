@@ -1,6 +1,9 @@
 #pragma once
 #include "distance.hpp"
 #include "vector_storage.hpp"
+#include "wal.hpp"
+#include <memory>
+#include <utility>
 #include <vector>
 #include <queue>
 #include <span>
@@ -18,14 +21,34 @@ float distance;
 
 class BruteForceIndex {
 public:
-    BruteForceIndex(std::size_t dim, Metric metric = Metric::L2)
-        : metric_(metric), storage_(dim) {}
+    BruteForceIndex(std::size_t dim, 
+                    Metric metric = Metric::L2,
+                    const std::string& wal_path = "")
+        : metric_(metric), storage_(dim) {
+        if (!wal_path.empty()){
+            wal_ = std::make_unique<WALWriter>(wal_path);
+        }
+    }
 
     void insert(uint64_t id, std::span<const float> vec) {
-        storage_.insert(id, vec);    
+        if (vec.size() != storage_.dim()) {
+            throw std::invalid_argument("Vector dimension mismatch on insert");
+        }
+        if (storage_.contains(id)) {
+            throw std::invalid_argument("Duplicate vector ID");
+        }
+
+        if(wal_) {
+            wal_->append_insert(id, vec);
+        }
+
+        storage_.insert(id, vec);
     }
 
     std::vector<SearchResult> search(std::span<const float> query, std::size_t k) const {
+        if (query.size() != storage_.dim()) {
+            throw std::invalid_argument("Query diminsion mismatch");
+        }
         if (k == 0 || storage_.size() == 0) return {};
 
         using Pair = std::pair<float, uint64_t>;
@@ -37,12 +60,11 @@ public:
                 ? l2_distance_sq(query, candidate)
                 : cosine_distance(query, candidate);
 
-            uint64_t id = storage_.get_id(i);
             if (max_heap.size() < k) {
-                max_heap.emplace(dist, id);
+                max_heap.emplace(dist, storage_.get_id(i));
             } else if (dist < max_heap.top().first) {
                 max_heap.pop();
-                max_heap.emplace(dist, id);
+                max_heap.emplace(dist, storage_.get_id(i));
             }
         }
 
@@ -62,6 +84,7 @@ public:
 private:
     Metric metric_;
     VectorStorage storage_;
+    std::unique_ptr<WALWriter> wal_;
 };
 
 }

@@ -13,6 +13,7 @@ option(BUILD_PYTHON_BINDINGS "Build Python bindings" OFF)
 
 add_library(vectordb_core STATIC 
     cpp/src/distance.cpp
+    cpp/src/wal.cpp
 )
 
 target_include_directories(vectordb_core PUBLIC cpp/include)
@@ -29,11 +30,16 @@ If(BUILD_CPP_TESTS)
     FetchContent_MakeAvailable(googletest)
 
     enable_testing()
-    add_executable(test_mp1 cpp/test/test_mp1.cpp)
-    target_link_libraries(test_mp1 PRIVATE vectordb_core GTest::gtest_main)
-
     include(GoogleTest)
+
+    add_executable(test_mp1 tests/test_mp1.cpp)
+    target_link_libraries(test_mp1 PRIVATE vectordb_core GTest::gtest_main)
     gtest_discover_tests(test_mp1)
+
+    add_executable(test_wal tests/test_wal.cpp)
+    target_link_libraries(test_wal PRIVATE vectordb_core GTest::gtest_main)
+    gtest_discover_tests(test_wal)
+
 endif()
 
 if(BUILD_PYTHON_BINDINGS)
